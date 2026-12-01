@@ -25,3 +25,15 @@ The overhead camera controller (`controllers/overhead_vision`) runs a pretrained
 
 Detections are sent over the Emitter on channel 1 as JSON, one message per object: `{"t": sim_time, "class": "bottle" | "clock" | "cat", "conf": ..., "x": ..., "y": ...}` (world coordinates, meters).
 
+## Controlling the arm
+
+`controllers/ur5e_arm` solves IK live and lets you jog the end effector with the keyboard (click the 3D view first so it has focus):
+
+| Key | Moves |
+| --- | --- |
+| `W` / `S` | +x / -x |
+| `A` / `D` | -y / +y |
+| `R` / `F` | +z / -z |
+
+The arm starts hovering over the belt, pointing straight down. Holding a key nudges the target a small step per simulation tick; moves that would leave the arm's reach are ignored.
+
