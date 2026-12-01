@@ -70,7 +70,7 @@ DEF PEDESTAL Solid {
 }
 DEF UR5E UR5e {
   translation 0 -0.55 0.6
-  controller "<none>"
+  controller "ur5e_arm"
   selfCollision FALSE
   toolSlot [
     RobotiqEPickGripper {
