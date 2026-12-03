@@ -10,6 +10,13 @@ EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/project
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/factory/containers/protos/PlasticCrate.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/universal_robots/protos/UR5e.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/devices/robotiq/protos/RobotiqEPickGripper.proto"
+IMPORTABLE EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/balls/protos/SoccerBall.proto"
+IMPORTABLE EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/computers/protos/Keyboard.proto"
+IMPORTABLE EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/animals/protos/Cat.proto"
+IMPORTABLE EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/animals/protos/Dog.proto"
+IMPORTABLE EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/toys/protos/RubberDuck.proto"
+IMPORTABLE EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/kitchen/utensils/protos/Glass.proto"
+IMPORTABLE EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/plants/protos/FlowerPot.proto"
 
 WorldInfo {
   info [
@@ -31,10 +38,10 @@ Viewpoint {
   position -0.35 3.2 2.35
   exposure 1.4
 }
-TexturedBackground {
+DEF SKY TexturedBackground {
   texture "factory"
 }
-TexturedBackgroundLight {
+DEF SKY_LIGHT TexturedBackgroundLight {
   texture "factory"
 }
 Floor {
@@ -159,6 +166,12 @@ DEF OVERHEAD_CAMERA Robot {
 # Uses the parts below as templates: on Play it copies and removes them, then
 # spawns random copies (duplicates allowed) at the start of the belt.
 DEF PART_SPAWNER Robot {
+  children [
+    # Hears overhead_vision's detections to score them (Experiment 1).
+    Receiver {
+      channel 1
+    }
+  ]
   name "part spawner"
   controller "part_spawner"
   supervisor TRUE
@@ -322,44 +335,40 @@ DEF PART_CLOCK Solid {
     mass 0.3
   }
 }
-# Cat lying on its side, head toward +X, feet toward +Y.
-# Uses the 3D mesh and texture from Webots' Cat PROTO, but in our own Solid so
-# the only collision shape is one flat box that exactly encloses the mesh
-# (the PROTO's own collision shapes made it rest tilted).
-# Transform: scale 0.4 (~22 cm long), rotate 90 deg about X to lay it on its
-# side, then shift so the mesh is centered on the Solid's origin.
-# Lying mesh size (measured from cat.obj): 0.219 x 0.136 x 0.045 m.
-# Origin sits half the thickness (2.26 cm) above the belt.
-DEF PART_CAT Solid {
-  translation -1.17 0.05 0.6236
+# Soccer ball, 11 cm across. Replaced the cat: the object survey (part_spawner
+# "survey") found YOLO calls it "sports ball" in ~80% of frames at any rotation,
+# vs ~35% "cat" for the lying cat. Visuals copied from Webots' SoccerBall PROTO,
+# but -- like the other parts -- the only collision shape is a box enclosing
+# the sphere, so it doesn't roll and the suction cup gets a flat top to grab.
+# 11 cm (not the survey's 16 cm) so its top (z 0.71) stays below the arm's
+# approach height HOVER_Z = 0.75. Origin at the center, spawned 5 mm above rest.
+DEF PART_BALL Solid {
+  translation -1.0 -0.05 0.66
   children [
-    Transform {
-      translation 0.0294 0.0677 0
-      rotation 1 0 0 1.5708
-      scale 0.4 0.4 0.4
-      children [
-        Shape {
-          appearance PBRAppearance {
-            baseColorMap ImageTexture {
-              url [
-                "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/animals/protos/cat/textures/cat_basecolor.jpg"
-              ]
-            }
-            roughness 1
-            metalness 0
-          }
-          geometry Mesh {
-            url [
-              "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/animals/protos/cat/meshes/cat.obj"
-            ]
-          }
+    Shape {
+      appearance PBRAppearance {
+        baseColorMap ImageTexture {
+          url [
+            "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/balls/protos/textures/football_base_color.jpg"
+          ]
         }
-      ]
+        normalMap ImageTexture {
+          url [
+            "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/balls/protos/textures/football_normal.jpg"
+          ]
+        }
+        roughness 0.4
+        metalness 0
+      }
+      geometry Sphere {
+        radius 0.055
+        subdivision 3
+      }
     }
   ]
-  name "cat"
+  name "ball"
   boundingObject Box {
-    size 0.22 0.136 0.0452
+    size 0.11 0.11 0.11
   }
   physics Physics {
     density -1

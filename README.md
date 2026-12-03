@@ -23,7 +23,17 @@ The overhead camera controller (`controllers/overhead_vision`) runs a pretrained
 2. Copy `controllers/overhead_vision/runtime.ini.example` to `controllers/overhead_vision/runtime.ini` and set `COMMAND` to the **absolute** path of your `.venv/bin/python` (Webots does not resolve relative paths). `runtime.ini` is git-ignored because the path is different on each machine.
 3. Open `world/conveyor_ur5e.wbt` and press Play. The console should print the ultralytics version, then one line per detection. The YOLO weights (`yolo11n.pt`) download automatically on the first run.
 
-Detections are sent over the Emitter on channel 1 as JSON, one message per object: `{"t": sim_time, "class": "bottle" | "clock" | "cat", "conf": ..., "x": ..., "y": ...}` (world coordinates, meters).
+Detections are sent over the Emitter on channel 1 as JSON, one message per object: `{"t": sim_time, "class": "bottle" | "clock" | "ball", "conf": ..., "x": ..., "y": ...}` (world coordinates, meters). Each processed frame is preceded by a heartbeat `{"frame": sim_time}` (used to measure detection rate; the arm ignores it).
+
+## Running Experiment 1 (visual uncertainty)
+
+1. In the scene tree, set `DEF PART_SPAWNER` → `controllerArgs` to `exp1` (leave `DEF UR5E` on the default `greedy`).
+2. Save, reset, and press Play (fast-forward is fine). The spawner runs every condition in `experiments/exp1_conditions.json` (image noise, lighting, and detection-position-noise sweeps, same seeded parts each time), scores detections and bin outcomes against ground truth, and pauses the simulation when done.
+3. Results land in `experiments/results/exp1_<timestamp>/` (`summary.csv`, `detections.csv`, `parts.csv`, one sample frame per condition). Plot them with:
+   ```
+   .venv/bin/python experiments/analyze_exp1.py
+   ```
+4. Clear `controllerArgs` again afterwards for normal demo mode.
 
 ## Controlling the arm
 

@@ -1,0 +1,98 @@
+{
+  "_doc": "Experiment 1 conditions, run in order by part_spawner (controllerArgs \"exp1\"). img_noise = std dev of Gaussian pixel noise as a fraction of full scale (0..1); pos_noise = std dev (m) of Gaussian noise added to each detection's x and y; light = luminosity of the sky light and background (1.0 = normal). Every condition spawns the same seeded sequence of parts.",
+  "parts_per_condition": 20,
+  "seed": 580,
+  "conditions": [
+    {
+      "name": "baseline",
+      "group": "baseline",
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "img_0.05",
+      "group": "img_noise",
+      "img_noise": 0.05,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "img_0.10",
+      "group": "img_noise",
+      "img_noise": 0.1,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "img_0.20",
+      "group": "img_noise",
+      "img_noise": 0.2,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "img_0.35",
+      "group": "img_noise",
+      "img_noise": 0.35,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "light_0.10",
+      "group": "light",
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 0.1
+    },
+    {
+      "name": "light_0.25",
+      "group": "light",
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 0.25
+    },
+    {
+      "name": "light_0.50",
+      "group": "light",
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 0.5
+    },
+    {
+      "name": "light_2.0",
+      "group": "light",
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 2.0
+    },
+    {
+      "name": "light_4.0",
+      "group": "light",
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 4.0
+    },
+    {
+      "name": "pos_0.01",
+      "group": "pos_noise",
+      "img_noise": 0.0,
+      "pos_noise": 0.01,
+      "light": 1.0
+    },
+    {
+      "name": "pos_0.02",
+      "group": "pos_noise",
+      "img_noise": 0.0,
+      "pos_noise": 0.02,
+      "light": 1.0
+    },
+    {
+      "name": "pos_0.04",
+      "group": "pos_noise",
+      "img_noise": 0.0,
+      "pos_noise": 0.04,
+      "light": 1.0
+    }
+  ]
+}
