@@ -12,7 +12,7 @@ Every simulation step:
        lower, release -> back up -> swing home.
 
 Each kind of part has its own bin (see BIN_XY): bottle -> red,
-clock -> green, cat -> blue.
+clock -> green, ball -> blue.
 
 Cartesian moves (approach, descend, lift, lowering into a bin) re-solve IK
 every step from the current joint angles. The long swing between the belt
@@ -54,14 +54,14 @@ JOINT_LIMIT = 2 * np.pi - 0.1   # stay just inside the UR5e's +/- 2*pi joint ran
 BIN_XY = {
     "bottle": (-0.5, -1.05),   # red
     "clock": (0.0, -1.05),     # green
-    "cat": (0.5, -1.05),       # blue
+    "ball": (0.5, -1.05),      # blue
 }
 BIN_DROP_Z = 0.50         # cup height to release at (bins are 0.25 m tall)
 
 # Height of each part's top surface above the belt, where the cup touches it.
 PART_TOP_ABOVE_BELT = {
     "bottle": 0.088,   # lying on its side, ~4.4 cm radius
-    "cat": 0.045,      # collision box is 4.5 cm thick
+    "ball": 0.11,      # collision box is an 11 cm cube
     "clock": 0.021,    # 2 cm rim + face
 }
 OVERSHOOT = 0.02          # aim this far below the top, so the cup surely touches
@@ -221,7 +221,7 @@ def run_sorting(robot, timestep, strategy_name):
     target = None
     task = swing_to(arm, home_q)     # start by moving from stowed to home
     print(f"[arm] sorting with '{strategy_name}' strategy; bins: "
-          "bottle->red, clock->green, cat->blue", flush=True)
+          "bottle->red, clock->green, ball->blue", flush=True)
 
     while robot.step(timestep) != -1:
         now = robot.getTime()
@@ -229,6 +229,8 @@ def run_sorting(robot, timestep, strategy_name):
         while receiver.getQueueLength() > 0:
             det = json.loads(receiver.getString())
             receiver.nextPacket()
+            if "class" not in det:        # per-frame heartbeat, not a detection
+                continue
             # Detections of the part being picked refine its estimate instead
             # of re-adding it to the tracker as a new part.
             if (target and det["class"] == target.cls
