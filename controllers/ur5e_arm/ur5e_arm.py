@@ -28,6 +28,7 @@ controllerArgs of DEF UR5E (in the world file) picks the mode:
 
 import json
 import math
+import random
 import sys
 
 import numpy as np
@@ -57,6 +58,10 @@ BIN_XY = {
     "ball": (0.5, -1.05),      # blue
 }
 BIN_DROP_Z = 0.50         # cup height to release at (bins are 0.25 m tall)
+BIN_DROP_JITTER = 0.08    # m, max random x/y offset of the release point from the
+                          # bin center (bins are 0.4 m wide), so parts spread out
+                          # instead of piling up in one spot
+drop_rng = random.Random(0)   # fixed seed: same drop spots every run
 
 # Height of each part's top surface above the belt, where the cup touches it.
 PART_TOP_ABOVE_BELT = {
@@ -181,6 +186,8 @@ def pick_and_place(arm, part, t_pick, xy, home_q, bin_q):
 
     if grabbed:
         bx, by = BIN_XY[part.cls]
+        bx += drop_rng.uniform(-BIN_DROP_JITTER, BIN_DROP_JITTER)
+        by += drop_rng.uniform(-BIN_DROP_JITTER, BIN_DROP_JITTER)
         yield from swing_to(arm, bin_q[part.cls])
         yield from move_to(arm, (bx, by, BIN_DROP_Z), LIFT_SPEED)
         arm.gripper.turnOff()
