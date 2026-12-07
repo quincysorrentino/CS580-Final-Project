@@ -24,10 +24,14 @@ controllerArgs of DEF UR5E (in the world file) picks the mode:
   "greedy" (default) or "deadline"  -> sort with that picking strategy
   "jog"                             -> keyboard jog control for testing IK:
                                        W/S=+x/-x  A/D=-y/+y  R/F=+z/-z
+Experiment 2 sets [strategy, condition, picks.csv path] and restarts this 
+controller per condition. Each finished pick is appended to picks.csv.
 """
 
+import csv
 import json
 import math
+import os
 import random
 import sys
 
@@ -175,10 +179,12 @@ def descend_and_grab(arm, part):
     return True
 
 
-def pick_and_place(arm, part, t_pick, xy, home_q, bin_q):
-    """Whole pick cycle for one part; returns True if it ended up in its bin."""
+def pick_and_place(arm, part, t_pick, xy, home_q, bin_q, timing):
+    """Whole pick cycle for one part; returns True if it ended up in its bin.
+    Records in `timing` when the arm reached the hover point."""
     grabbed = False
     if (yield from move_to(arm, (*xy, HOVER_Z), ARM_SPEED)):
+        timing["t_hover"] = arm.robot.getTime()
         yield from wait_until(arm, t_pick)
         grabbed = yield from descend_and_grab(arm, part)
     yield from move_to(arm, (*arm.pos[:2], HOVER_Z), LIFT_SPEED)   # straight up
@@ -216,7 +222,16 @@ def precompute_poses(arm):
     return home_q, bin_q
 
 
-def run_sorting(robot, timestep, strategy_name):
+def log_pick(path, row):
+    new = not os.path.exists(path)
+    with open(path, "a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(row))
+        if new:
+            w.writeheader()
+        w.writerow(row)
+
+
+def run_sorting(robot, timestep, strategy_name, condition="", log_path=""):
     strategy = STRATEGIES[strategy_name]
     arm = Arm(robot, timestep)
     receiver = robot.getDevice("receiver")
@@ -255,7 +270,8 @@ def run_sorting(robot, timestep, strategy_name):
             if choice:
                 target, t_pick, xy = choice
                 tracker.remove(target)
-                task = pick_and_place(arm, target, t_pick, xy, home_q, bin_q)
+                timing = {"t_start": now, "t_hover": None, "t_pick": t_pick}
+                task = pick_and_place(arm, target, t_pick, xy, home_q, bin_q, timing)
                 print(f"[arm] t={now:.2f} picking {target.cls} #{target.id} at "
                       f"({xy[0]:+.3f}, {xy[1]:+.3f}) t={t_pick:.2f}", flush=True)
 
@@ -268,6 +284,11 @@ def run_sorting(robot, timestep, strategy_name):
                     result = "sorted" if done.value else "FAILED to grab"
                     print(f"[arm] t={robot.getTime():.2f} {result} {target.cls} #{target.id} {stats}",
                           flush=True)
+                    if log_path:
+                        log_pick(log_path, {"condition": condition, "strategy": strategy_name,
+                                            "part_id": target.id, "class": target.cls,
+                                            "y": round(target.y, 4), **timing,
+                                            "t_end": robot.getTime(), "grabbed": int(bool(done.value))})
                 task, target = None, None
 
 
@@ -310,7 +331,7 @@ def main():
     if mode == "jog":
         run_jog(robot, timestep)
     elif mode in STRATEGIES:
-        run_sorting(robot, timestep, mode)
+        run_sorting(robot, timestep, mode, *sys.argv[2:4])
     else:
         sys.exit(f"[arm] unknown controllerArgs '{mode}', use one of: jog, {', '.join(STRATEGIES)}")
 

@@ -1,0 +1,8 @@
+{
+  "_doc": "Experiment 2 (picking strategy comparison), run by part_spawner with controllerArgs \"exp2\". Every (gap_mean, strategy) pair is one condition. Gaps between spawns are min_gap + an exponential with mean (gap_mean - min_gap), so arrivals bunch irregularly; min_gap matches the spawner's 0.3 m spawn clearance at 0.1 m/s. Every condition spawns the same seeded sequence of parts.",
+  "parts_per_condition": 30,
+  "seed": 580,
+  "min_gap": 3.0,
+  "gap_means": [12, 9, 6, 4.5, 3.5],
+  "strategies": ["greedy", "deadline"]
+}

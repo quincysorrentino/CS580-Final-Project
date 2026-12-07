@@ -1,0 +1,119 @@
+{
+  "_doc": "Experiment 2 (picking strategy comparison), run by part_spawner with controllerArgs \"exp2\". Every (gap_mean, strategy) pair is one condition. Gaps between spawns are min_gap + an exponential with mean (gap_mean - min_gap), so arrivals bunch irregularly; min_gap matches the spawner's 0.3 m spawn clearance at 0.1 m/s. Every condition spawns the same seeded sequence of parts.",
+  "parts_per_condition": 30,
+  "seed": 580,
+  "min_gap": 3.0,
+  "gap_means": [
+    12,
+    9,
+    6,
+    4.5,
+    3.5
+  ],
+  "strategies": [
+    "greedy",
+    "deadline"
+  ],
+  "conditions": [
+    {
+      "name": "greedy_gap12",
+      "group": "greedy",
+      "strategy": "greedy",
+      "gap_mean": 12,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "deadline_gap12",
+      "group": "deadline",
+      "strategy": "deadline",
+      "gap_mean": 12,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "greedy_gap9",
+      "group": "greedy",
+      "strategy": "greedy",
+      "gap_mean": 9,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "deadline_gap9",
+      "group": "deadline",
+      "strategy": "deadline",
+      "gap_mean": 9,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "greedy_gap6",
+      "group": "greedy",
+      "strategy": "greedy",
+      "gap_mean": 6,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "deadline_gap6",
+      "group": "deadline",
+      "strategy": "deadline",
+      "gap_mean": 6,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "greedy_gap4.5",
+      "group": "greedy",
+      "strategy": "greedy",
+      "gap_mean": 4.5,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "deadline_gap4.5",
+      "group": "deadline",
+      "strategy": "deadline",
+      "gap_mean": 4.5,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "greedy_gap3.5",
+      "group": "greedy",
+      "strategy": "greedy",
+      "gap_mean": 3.5,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    },
+    {
+      "name": "deadline_gap3.5",
+      "group": "deadline",
+      "strategy": "deadline",
+      "gap_mean": 3.5,
+      "min_gap": 3.0,
+      "img_noise": 0.0,
+      "pos_noise": 0.0,
+      "light": 1.0
+    }
+  ]
+}
