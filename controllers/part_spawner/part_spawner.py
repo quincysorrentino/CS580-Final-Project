@@ -19,6 +19,11 @@ controllerArgs of DEF PART_SPAWNER picks the mode:
                  part ends up (right bin, wrong bin, missed, dropped).
              Results go to experiments/results/exp1_<timestamp>/ and the
              simulation pauses when every condition is done.
+  "exp2"  -> run Experiment 2 (greedy vs deadline-aware picking), with 
+             conditions from experiments/exp2_conditions.json: every
+             (gap_mean, strategy) pair, irregular spawn gaps, and the arm
+             restarted with that strategy via DEF UR5E's controllerArgs. The
+             arm logs each pick to picks.csv in the run directory.
   "survey" -> slide candidate objects (SURVEY_CANDIDATES) under the camera
              and record what YOLO calls them; results in
              experiments/results/survey_<timestamp>/.
@@ -53,7 +58,6 @@ STUCK_S = 60.0          # give up on a part this long after it spawned
 SETTLE_S = 3.0          # wait after the last part resolves before the next condition
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-CONDITIONS_FILE = os.path.join(ROOT, "experiments", "exp1_conditions.json")
 RESULTS_DIR = os.path.join(ROOT, "experiments", "results")
 CLASS_OF = {"PART_BOTTLE": "bottle", "PART_CLOCK": "clock", "PART_BALL": "ball"}
 
@@ -131,19 +135,22 @@ class Experiment:
     PART_FIELDS = ["condition", "part_id", "true_class", "spawn_y", "frames_in_view",
                    "frames_detected", "frames_correct_class", "outcome", "bin", "t_resolved"]
 
-    def __init__(self, only=()):
-        with open(CONDITIONS_FILE) as f:
+    def __init__(self, only=(), kind="exp1"):
+        self.kind = kind
+        with open(os.path.join(ROOT, "experiments", f"{kind}_conditions.json")) as f:
             cfg = json.load(f)
+        if kind == "exp2":
+            cfg["conditions"] = exp2_conditions(cfg)
         self.conditions = cfg["conditions"]
         if only:                                   # e.g. controllerArgs ["exp1", "baseline"]
             self.conditions = [c for c in self.conditions if c["name"] in only]
             missing = set(only) - {c["name"] for c in self.conditions}
             if missing:
-                sys.exit(f"[exp1] unknown condition(s): {', '.join(sorted(missing))}")
+                sys.exit(f"[{kind}] unknown condition(s): {', '.join(sorted(missing))}")
         self.n_parts = cfg["parts_per_condition"]
         self.seed = cfg["seed"]
 
-        self.run_dir = os.path.join(RESULTS_DIR, time.strftime("exp1_%Y%m%d-%H%M%S"))
+        self.run_dir = os.path.join(RESULTS_DIR, time.strftime(f"{kind}_%Y%m%d-%H%M%S"))
         os.makedirs(os.path.join(self.run_dir, "frames"), exist_ok=True)
         with open(os.path.join(self.run_dir, "conditions.json"), "w") as f:
             json.dump(cfg, f, indent=2)
@@ -156,8 +163,12 @@ class Experiment:
         self.vision = sup.getFromDef("OVERHEAD_CAMERA")
         self.lights = [sup.getFromDef(d) for d in ("SKY", "SKY_LIGHT")]
         if None in self.lights:
-            print("[exp1] WARNING: DEF SKY / SKY_LIGHT not found; lighting won't change", flush=True)
+            print(f"[{kind}] WARNING: DEF SKY / SKY_LIGHT not found; lighting won't change", flush=True)
         self.next_id = 0
+        self.arm = sup.getFromDef("UR5E")
+        self.arm_args = self.arm.getField("controllerArgs")
+        self.arm_args_orig = [self.arm_args.getMFString(i) for i in range(self.arm_args.getCount())]
+        self.restart_arm = False
 
     def _csv(self, name, fields):
         f = open(os.path.join(self.run_dir, name), "w", newline="")
@@ -184,8 +195,27 @@ class Experiment:
             "seed": self.seed + i, "start": sup.getTime(),
             "frames_dir": os.path.join(self.run_dir, "frames"),
         }))
-        print(f"[exp1] ({i + 1}/{len(self.conditions)}) condition '{c['name']}': "
-              f"img_noise={c['img_noise']} pos_noise={c['pos_noise']} light={c['light']}", flush=True)
+        self.t_first_spawn = self.t_last_spawn = None
+        if "strategy" in c:
+            self.set_arm_args([c["strategy"], c["name"], os.path.join(self.run_dir, "picks.csv")])
+            self.restart_arm = True
+            print(f"[{self.kind}] ({i + 1}/{len(self.conditions)}) condition '{c['name']}': "
+                  f"strategy={c['strategy']} gap_mean={c['gap_mean']}s", flush=True)
+        else:
+            print(f"[{self.kind}] ({i + 1}/{len(self.conditions)}) condition '{c['name']}': "
+                  f"img_noise={c['img_noise']} pos_noise={c['pos_noise']} light={c['light']}", flush=True)
+
+    def set_arm_args(self, args):
+        while self.arm_args.getCount():
+            self.arm_args.removeMF(0)
+        for a in args:
+            self.arm_args.insertMFString(-1, a)
+
+    def spawn_gap(self):
+        c = self.cond
+        if "gap_mean" not in c:
+            return self.rng.uniform(*GAP_S)
+        return c["min_gap"] + self.rng.expovariate(1.0 / (c["gap_mean"] - c["min_gap"]))
 
     def on_belt(self, p):
         x, y, z = p["node"].getPosition()
@@ -231,7 +261,7 @@ class Experiment:
         self.active.remove(p)
         p.update(outcome=outcome, bin=bin_cls or "", t_resolved=round(now, 2))
         self.done.append(p)
-        print(f"[exp1] t={now:.2f} part #{p['id']} {p['cls']}: {outcome}"
+        print(f"[{self.kind}] t={now:.2f} part #{p['id']} {p['cls']}: {outcome}"
               f"{' (' + bin_cls + ' bin)' if bin_cls else ''}", flush=True)
 
     def check_outcomes(self, now):
@@ -263,7 +293,9 @@ class Experiment:
                             "frames_correct_class": 0, "last_hit": None})
         self.next_id += 1
         self.spawned += 1
-        self.next_spawn = now + self.rng.uniform(*GAP_S)
+        self.t_first_spawn = self.t_first_spawn if self.t_first_spawn is not None else now
+        self.t_last_spawn = now
+        self.next_spawn = now + self.spawn_gap()
 
     def finished(self, now):
         if self.spawned < self.n_parts or self.active:
@@ -309,8 +341,18 @@ class Experiment:
             "stuck": outcomes.count("stuck"),
             "sort_accuracy": outcomes.count("sorted") / n if n else float("nan"),
         }
+        if "strategy" in self.cond:
+            span = self.t_last_spawn - self.t_first_spawn
+            arrival = (n - 1) / span * 60 if n > 1 and span > 0 else float("nan")
+            s.update(strategy=self.cond["strategy"], gap_mean=self.cond["gap_mean"],
+                     arrival_per_min=arrival, throughput_per_min=s["sort_accuracy"] * arrival,
+                     miss_rate=s["missed"] / n if n else float("nan"))
+            print(f"[{self.kind}] DONE '{name}': arrivals {arrival:.1f}/min -> sorted {s['sorted']}/{n} "
+                  f"({s['throughput_per_min']:.1f}/min), missed {s['missed']}, wrong bin {s['wrong_bin']}, "
+                  f"dropped {s['dropped']}, stuck {s['stuck']}", flush=True)
         self.summaries.append(s)
-        print(f"[exp1] DONE '{name}': detect {s['frame_detection_rate']:.0%} of frames, "
+        self.write_summary()
+        print(f"[{self.kind}] DONE '{name}': detect {s['frame_detection_rate']:.0%} of frames, "
               f"{s['part_detection_rate']:.0%} of parts | class acc {s['class_accuracy']:.0%} | "
               f"err median {s['err_median_cm']:.1f} cm | FP/frame {s['false_pos_per_frame']:.2f} | "
               f"sorted {s['sorted']}/{n} (wrong bin {s['wrong_bin']}, missed {s['missed']}, "
@@ -323,17 +365,17 @@ class Experiment:
             w.writeheader()
             for s in self.summaries:
                 w.writerow({k: round(v, 4) if isinstance(v, float) else v for k, v in s.items()})
-        for f, _ in (self.det_file, self.part_file):
-            f.close()
-        print(f"[exp1] all conditions done -> {self.run_dir}", flush=True)
 
     def run(self):
-        print(f"[exp1] {len(self.conditions)} conditions x {self.n_parts} parts, results -> {self.run_dir}",
+        print(f"[{self.kind}] {len(self.conditions)} conditions x {self.n_parts} parts, results -> {self.run_dir}",
               flush=True)
         i = 0
         self.start(i)
         while sup.step(dt) != -1:
             now = sup.getTime()
+            if self.restart_arm:
+                self.arm.restartController()
+                self.restart_arm = False
             while self.receiver.getQueueLength() > 0:
                 msg = json.loads(self.receiver.getString())
                 self.receiver.nextPacket()
@@ -346,12 +388,25 @@ class Experiment:
                 if i == len(self.conditions):
                     break
                 self.start(i)
-        self.write_summary()
+        for f, _ in (self.det_file, self.part_file):
+            f.close()
+        print(f"[{self.kind}] all conditions done -> {self.run_dir}", flush=True)
         for node in self.lights:
             if node:
                 node.getField("luminosity").setSFFloat(1.0)
         self.vision.getField("customData").setSFString("")
+        if self.kind == "exp2":
+            self.set_arm_args(self.arm_args_orig)
         sup.simulationSetMode(Supervisor.SIMULATION_MODE_PAUSE)
+
+
+def exp2_conditions(cfg):
+    for g in cfg["gap_means"]:
+        if g <= cfg["min_gap"]:
+            sys.exit(f"[exp2] gap_mean {g} must be larger than min_gap {cfg['min_gap']}")
+    return [{"name": f"{s}_gap{g:g}", "group": s, "strategy": s, "gap_mean": g, "min_gap": cfg["min_gap"],
+             "img_noise": 0.0, "pos_noise": 0.0, "light": 1.0}
+            for g in cfg["gap_means"] for s in cfg["strategies"]]
 
 
 # ----------------------------------------------------------------------------
@@ -463,11 +518,11 @@ def run_survey():
 
 
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
-if mode == "exp1":
-    Experiment(sys.argv[2:]).run()
+if mode in ("exp1", "exp2"):
+    Experiment(sys.argv[2:], kind=mode).run()
 elif mode == "survey":
     run_survey()
 elif mode:
-    sys.exit(f"[spawner] unknown controllerArgs '{mode}', use none, 'exp1' or 'survey'")
+    sys.exit(f"[spawner] unknown controllerArgs '{mode}', use none, 'exp1', 'exp2' or 'survey'")
 else:
     run_normal()

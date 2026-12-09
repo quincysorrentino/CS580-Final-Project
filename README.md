@@ -35,6 +35,15 @@ Detections are sent over the Emitter on channel 1 as JSON, one message per objec
    ```
 4. Clear `controllerArgs` again afterwards for normal demo mode.
 
+## Running Experiment 2 (picking strategies)
+
+1. In the scene tree, set `DEF PART_SPAWNER` → `controllerArgs` to `exp2`. To run only some conditions, add their names, e.g. `["exp2", "greedy_gap12", "deadline_gap12"]`.
+2. Save, reset, and press Play. For every mean spawn gap in `experiments/exp2_conditions.json` and each strategy, the spawner restarts the arm with that strategy (through `DEF UR5E` → `controllerArgs`). It then spawns the same seeded parts with irregular gaps and records where each part ends up. The simulation pauses when every condition is done, and the arm's original `controllerArgs` are restored.
+3. Results land in `experiments/results/exp2_<timestamp>/`: `summary.csv` with arrival rate, throughput and miss rate, `parts.csv`, and `picks.csv` with one row per pick attempt from the arm. Plot them with:
+   ```
+   .venv/bin/python experiments/analyze_exp2.py
+   ```
+
 ## Controlling the arm
 
 `controllers/ur5e_arm` solves IK live and lets you jog the end effector with the keyboard (click the 3D view first so it has focus):
