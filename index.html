@@ -60,6 +60,9 @@ h1 {
 
 .hero-fig { margin: clamp(2rem, 4vw, 3rem) 0 0; }
 
+.video { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #15191d; border-radius: 3px; overflow: hidden; margin: 0; }
+.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
 /* ---------- layout ---------- */
 .layout { display: grid; grid-template-columns: 1fr; gap: 0 3rem; padding: 3rem 0 4rem; }
 @media (min-width: 1080px) { .layout { grid-template-columns: 11rem minmax(0, 1fr); } }
@@ -148,6 +151,7 @@ footer p { margin: 0 0 0.4rem; }
 <div class="wrap layout">
   <nav class="toc" aria-label="Sections">
     <ol>
+      <li><a href="#demo">Demo</a></li>
       <li><a href="#overview">Overview</a></li>
       <li><a href="#approach">How it works</a></li>
       <li><a href="#implementation">Implementation</a></li>
@@ -158,6 +162,15 @@ footer p { margin: 0 0 0.4rem; }
   </nav>
 
   <main>
+    <section id="demo">
+      <h2>Demo</h2>
+      <figure style="margin:0">
+        <div class="video">
+          <iframe src="https://drive.google.com/file/d/1khDn_2bZfE_piWI2Zg8Uf9syXCwORvZV/preview" title="Demo video of the UR5e arm sorting parts off the conveyor in Webots" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>
+        </div>
+        <figcaption>The sorting cell running in Webots. If the player doesn't load, <a href="https://drive.google.com/file/d/1khDn_2bZfE_piWI2Zg8Uf9syXCwORvZV/view">watch it on Google Drive</a>.</figcaption>
+      </figure>
+    </section>
     <section id="overview">
       <h2>Overview</h2>
       <div class="prose">
