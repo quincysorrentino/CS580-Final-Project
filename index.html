@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vision-Guided Conveyor Sorting with a UR5e Arm | CS580 Final Project</title>
+<meta name="description" content="A simulated vision-guided sorting cell in Webots: a UR5e arm with a suction gripper sorts bottles, clocks and soccer balls off a moving conveyor using YOLO11n detections, a constant-velocity tracker and Jacobian IK.">
+<meta property="og:title" content="Vision-Guided Conveyor Sorting with a UR5e Arm">
+<meta property="og:description" content="CS580 Intelligent Robotics final project, UW–Madison, fall 2026.">
+<meta property="og:image" content="assets/scene.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #eef1f0;
+  --panel: #ffffff;
+  --ink: #15191d;
+  --ink-2: #4e5961;
+  --rule: #c8d0d3;
+  --series-1: #257de0;
+  --sans: "Archivo", system-ui, sans-serif;
+  --serif: "Source Serif 4", Georgia, serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--serif); font-size: 1.125rem; line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--series-1); color: #1757ac; }
+:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- hero ---------- */
+.hero { padding: clamp(2.5rem, 6vw, 5rem) 0 0; }
+.wrap { width: min(72rem, 100% - 3rem); margin-inline: auto; }
+.course { font-family: var(--sans); font-size: 0.95rem; color: var(--ink-2); margin: 0 0 1rem; }
+h1 {
+  font-family: var(--sans); font-stretch: 68%; font-weight: 750;
+  font-size: clamp(2.6rem, 7.2vw, 5.6rem); line-height: 0.95; letter-spacing: -0.01em;
+  margin: 0; max-width: 14ch;
+}
+.team { font-family: var(--sans); margin: 1.4rem 0 0; font-size: 1.05rem; }
+.team span + span::before { content: ", "; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.6rem 0 0; }
+.btn {
+  font-family: var(--sans); font-weight: 600; font-size: 0.98rem; text-decoration: none;
+  padding: 0.6rem 1.05rem; border: 1.5px solid var(--ink); border-radius: 3px;
+}
+.btn.primary { background: var(--ink); color: #fff; }
+.btn.primary:hover { background: #2a3238; color: #fff; }
+.btn:hover { text-decoration: none; }
+
+.hero-fig { margin: clamp(2rem, 4vw, 3rem) 0 0; }
+
+/* ---------- layout ---------- */
+.layout { display: grid; grid-template-columns: 1fr; gap: 0 3rem; padding: 3rem 0 4rem; }
+@media (min-width: 1080px) { .layout { grid-template-columns: 11rem minmax(0, 1fr); } }
+nav.toc { display: none; }
+@media (min-width: 1080px) {
+  nav.toc { display: block; position: sticky; top: 2rem; align-self: start; font-family: var(--sans); font-size: 0.95rem; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; border-left: 1.5px solid var(--rule); }
+  nav.toc a { display: block; padding: 0.3rem 0 0.3rem 0.9rem; margin-left: -1.5px; text-decoration: none; color: var(--ink-2); border-left: 1.5px solid transparent; }
+  nav.toc a:hover { color: var(--ink); }
+  nav.toc a.active { color: var(--ink); border-left-color: var(--ink); font-weight: 600; }
+}
+main { min-width: 0; }
+section { margin-bottom: 4.5rem; scroll-margin-top: 1.5rem; }
+.prose { max-width: 40rem; }
+h2 {
+  font-family: var(--sans); font-stretch: 75%; font-weight: 700;
+  font-size: clamp(2rem, 3.6vw, 2.75rem); line-height: 1.05; margin: 0 0 1.25rem; letter-spacing: -0.005em;
+}
+h3 { font-family: var(--sans); font-weight: 650; font-size: 1.2rem; margin: 2.2rem 0 0.5rem; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin-bottom: 0.45rem; }
+strong { font-weight: 600; }
+.lede { font-size: 1.3rem; line-height: 1.55; }
+
+/* findings */
+.findings { display: grid; gap: 1.5rem 2.5rem; margin: 2rem 0 0; padding: 1.6rem 0 0; border-top: 1.5px solid var(--ink); }
+@media (min-width: 760px) { .findings { grid-template-columns: repeat(3, 1fr); } }
+.findings dt { font-family: var(--sans); font-weight: 700; font-size: 1.15rem; line-height: 1.25; margin-bottom: 0.4rem; }
+.findings dd { margin: 0; font-size: 1rem; color: var(--ink-2); }
+
+/* figures */
+figure { margin: 2rem 0; }
+figure img { display: block; width: 100%; height: auto; border-radius: 3px; background: var(--panel); }
+figcaption { font-family: var(--sans); font-size: 0.9rem; color: var(--ink-2); margin-top: 0.6rem; max-width: 46rem; }
+.panel { background: var(--panel); border-radius: 4px; padding: 1.25rem 1.25rem 1rem; }
+
+/* pipeline */
+.pipeline { list-style: none; padding: 0; margin: 2rem 0; display: grid; gap: 0; counter-reset: stage; }
+@media (min-width: 760px) { .pipeline { grid-template-columns: repeat(4, 1fr); } }
+.pipeline li { counter-increment: stage; margin: 0; padding: 1rem 1.1rem 1.1rem; background: var(--panel); position: relative; }
+@media (min-width: 760px) {
+  .pipeline li + li { border-left: 2px solid var(--paper); }
+  .pipeline li:not(:last-child)::after {
+    content: ""; position: absolute; right: -9px; top: 1.35rem; z-index: 1;
+    border: 8px solid transparent; border-left: 8px solid var(--panel); border-right: 0;
+  }
+}
+@media (max-width: 759px) { .pipeline li + li { border-top: 2px solid var(--paper); } }
+.pipeline li::before { content: counter(stage); font-family: var(--sans); font-weight: 700; font-size: 0.85rem; color: var(--ink-2); }
+.pipeline b { display: block; font-family: var(--sans); font-size: 1.15rem; margin: 0.1rem 0 0.35rem; }
+.pipeline span { font-size: 0.95rem; line-height: 1.45; color: var(--ink-2); display: block; }
+
+.math { overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; margin: 0 0 1rem; }
+.katex { font-size: 1.05em; }
+
+.steps { counter-reset: s; list-style: none; padding: 0; }
+.steps li { counter-increment: s; padding-left: 2.2rem; position: relative; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 0.15rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--ink); color: #fff; font: 600 0.8rem/1.5rem var(--sans); text-align: center; }
+
+
+footer { border-top: 1.5px solid var(--ink); padding: 1.6rem 0 3rem; font-family: var(--sans); font-size: 0.95rem; color: var(--ink-2); }
+footer p { margin: 0 0 0.4rem; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="course">Final project for CS580: Intelligent Robotics, University of Wisconsin–Madison, fall 2026</p>
+    <h1>Vision-guided conveyor sorting with a UR5e arm</h1>
+    <p class="team"><span>Quincy Sorrentino</span><span>Yu-Hsin Lin</span><span>Pranit Vaikuntam</span></p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/quincysorrentino/CS580-Final-Project">View the code on GitHub</a>
+      <a class="btn" href="assets/CS580_Final_Project_Report.pdf">Download the report (PDF)</a>
+    </div>
+  </div>
+  <div class="wrap">
+    <figure class="hero-fig">
+      <img src="assets/scene.jpg" alt="Top-down view of the Webots scene: a long dark conveyor with a camera mounted over its left end, a bottle, clock and soccer ball on the belt, the UR5e arm with suction gripper beside the belt, and red, green and blue sorting bins behind the arm." width="1800" height="1025">
+      <figcaption>The Webots world. A 4 m conveyor carries parts at 0.1 m/s past a UR5e fitted with a vacuum gripper. The camera sits 1.6 m above the belt at 640×480, and three bins for bottles, clocks and soccer balls sit behind the arm.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="Sections">
+    <ol>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#approach">How it works</a></li>
+      <li><a href="#implementation">Implementation</a></li>
+      <li><a href="#exp1">Experiment 1</a></li>
+      <li><a href="#exp2">Experiment 2</a></li>
+      <li><a href="#reflection">Reflection</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="overview">
+      <h2>Overview</h2>
+      <div class="prose">
+        <p class="lede">A conveyor sorter moves items along a belt, identifies each one and sends it to a destination by rule. Parcel hubs at FedEx and UPS are the classic case. Mixed boxes and envelopes run down a main line, a sensor classifies them and an actuator further along diverts them. Foodservice and manufacturing use the same idea.</p>
+        <p>We built a simulated version of this in Webots. A UR5e arm with a suction gripper picks bottles, clocks and soccer balls off a moving conveyor and drops each one into its own bin. An overhead camera runs a pretrained YOLO11n detector. Each detection is tracked in the world frame with a constant-velocity model of the belt. The arm intercepts parts and chooses its next target with one of two strategies. <em>Greedy</em> takes the nearest part. <em>Deadline-aware</em> takes the part closest to leaving the workspace.</p>
+        <p>We ran two experiments. The first tested object classification under increasing visual uncertainty. The second compared the two picking strategies as parts arrived faster.</p>
+      </div>
+
+      <dl class="findings">
+        <div>
+          <dt>Image noise broke perception. Lighting didn't.</dt>
+          <dd>Brightness from 0.1× to 4× normal had almost no effect. Pixel noise collapsed detection and caused misclassified parts to go into the wrong bins, and sorting accuracy fell from 70% to 25%.</dd>
+        </div>
+        <div>
+          <dt>Deadline-aware helps just below capacity</dt>
+          <dd>Both strategies sorted 97% of parts at low arrival rates. Near the arm's limit, deadline-aware held 97% while greedy dropped to 90%.</dd>
+        </div>
+        <div>
+          <dt>The pick cycle limits throughput</dt>
+          <dd>Above about 7.8 parts per minute both strategies saturate. The arm's ~7.7 s pick cycle sets the ceiling, not the choice of target.</dd>
+        </div>
+      </dl>
+
+    </section>
+
+    <section id="approach">
+      <h2>How it works</h2>
+      <div class="prose">
+        <p>The system runs as a four-stage pipeline. Each stage works only from the output of the stage before it.</p>
+      </div>
+      <ol class="pipeline">
+        <li><b>Perception</b><span>YOLO11n on the overhead camera, keeping bottles, clocks and sports balls</span></li>
+        <li><b>Transforms</b><span>Pixel to world, then world to the arm's base frame</span></li>
+        <li><b>Estimation</b><span>Constant-velocity tracks predict where each part is now</span></li>
+        <li><b>Control</b><span>Pick a target, solve IK, intercept, then sort into a bin</span></li>
+      </ol>
+
+      <div class="prose">
+        <h3>Perception</h3>
+        <p>A downward-facing camera sits 1.6 m above the belt at <span class="tex">\(x = -1.0\)</span> m and captures 640×480 frames. YOLO inference is slow compared with the 16 ms simulation step, so a COCO-pretrained YOLO11n model runs on every fourth step. We keep only three COCO classes (sports ball, bottle and clock) at a confidence of at least 0.25 and discard all other detections. We chose a pretrained detector over color segmentation because it let us sort realistic object models instead of colored blocks, with no training data needed.</p>
+
+        <h3>Transforms</h3>
+        <p>Two transforms take a detection from pixel coordinates to the robot's base frame. The first, pixel to world, runs in the vision controller before anything is sent. It uses a pinhole model for a camera looking straight down. At depth <span class="tex">\(d = z_{cam} - z_{obj}\)</span> one pixel spans</p>
+        <div class="math">$$m = \frac{2d\,\tan(\mathrm{FOV}/2)}{W}$$</div>
+        <p>meters, so a box center at pixel <span class="tex">\((u, v)\)</span> maps to</p>
+        <div class="math">$$x = x_{cam} + \left(\tfrac{H}{2} - v\right) m, \qquad y = y_{cam} + \left(\tfrac{W}{2} - u\right) m$$</div>
+        <p>where <span class="tex">\(W \times H\)</span> is the image size. Image "up" is world <span class="tex">\(+x\)</span> (the belt's direction of travel), and image "left" is world <span class="tex">\(+y\)</span>. YOLO's box includes the object's visible sides, so its center lines up with the object's mid-height. For that reason <span class="tex">\(z_{obj}\)</span> is each class's center height above the belt: 4.4 cm for the bottle, 5.5 cm for the ball and 1 cm for the clock. The vision controller then broadcasts each detection's class, confidence, timestamp and world <span class="tex">\((x, y)\)</span> to the arm.</p>
+        <p>The second transform is world to base. The UR5e sits at <span class="tex">\((0, -0.55, 0.6)\)</span> with no rotation, so <span class="tex">\(p_{base} = p_{world} - t_{base}\)</span>. This happens inside the IK solver, so the tracker and planner work entirely in world coordinates.</p>
+
+        <h3>Estimation</h3>
+        <p>The camera sees only about <span class="tex">\(x \in [-1.35, -0.65]\)</span> m, but the arm can't reach anything before <span class="tex">\(x = -0.55\)</span> m. Every pick is therefore made from a predicted position, never a live detection. The arm keeps a tracker of the parts it believes are on the belt. Each track stores a class, a last-observed world position <span class="tex">\((x, y)\)</span> and a timestamp <span class="tex">\(t\)</span>. The belt moves at a known, constant <span class="tex">\(v = 0.1\)</span> m/s along <span class="tex">\(+x\)</span>, so the tracker predicts a part's position at any later time <span class="tex">\(t'\)</span> as:</p>
+        <div class="math">$$x(t') = x + v\,(t' - t), \qquad y(t') = y$$</div>
+        <p>Each new detection is matched to the nearest track of the same class whose predicted position is within 5 cm. On a match, the detection replaces that track's position and timestamp. Otherwise it starts a new track. A track with less than 2 s of reach left can no longer be picked in time, so it is dropped and counted as a miss. This constant-velocity model replaces the Kalman filter we originally proposed: the belt speed is known and constant, so there was no velocity to estimate.</p>
+
+        <h3>Control</h3>
+        <p>The arm uses Jacobian-based inverse kinematics built on the UR5e's standard DH parameters, plus a fixed tool transform for the 0.137 m suction gripper. Given a target position and a straight-down gripper orientation, the solver iterates Newton–Raphson steps using a damped least-squares pseudo-inverse:</p>
+        <div class="math">$$\Delta q = J^{T}\left(J J^{T} + \lambda^{2} I\right)^{-1} e$$</div>
+        <p>Here <span class="tex">\(e\)</span> is the 6-D pose error (position plus rotation vector), and <span class="tex">\(J\)</span> is the 6×6 geometric Jacobian. For each revolute joint <span class="tex">\(i\)</span> with axis <span class="tex">\(z_i\)</span> and origin <span class="tex">\(p_i\)</span>, its column is</p>
+        <div class="math">$$J_{v,i} = z_i \times (p_e - p_i), \qquad J_{\omega,i} = z_i$$</div>
+        <p>The damping term (<span class="tex">\(\lambda = 10^{-4}\)</span>) keeps steps bounded near singularities. Each step is also clipped to 0.1 rad so the solver can't overshoot from far away. We seed the solver with the arm's current joint angles so it stays on the same elbow-up solution between calls.</p>
+
+        <h3>Target selection</h3>
+        <p>Whenever the arm is free, the planner checks every tracked part for a feasible intercept. An intercept is the earliest time, searched in 0.05 s increments, when two things hold. First, the part's predicted position is inside the reachable region, which comes from IK reach scans. Second, the gripper, moving at 0.5 m/s, can already be there. The part must also have at least 2 s left in reach so the grab can finish. Among the feasible parts, <strong>greedy</strong> picks the one closest to the gripper. <strong>Deadline-aware</strong> picks the one with the earliest exit time,</p>
+        <div class="math">$$t_{exit} = t + \frac{x_{max}(y) - x}{v}$$</div>
+        <p>where <span class="tex">\(x_{max}(y)\)</span> is the far edge of the reachable region at that <span class="tex">\(y\)</span>.</p>
+
+        <h3>Pick-and-place cycle</h3>
+        <ol class="steps">
+          <li>Move to a hover point above the intercept at a world height of 0.75 m, 15 cm above the belt, and wait for the part to arrive.</li>
+          <li>Turn suction on and descend at 0.15 m/s, aiming 2 cm below the part's top surface. While descending, follow the part's predicted position along the belt and re-solve IK every step. If no grip registers within 0.5 s of reaching the bottom, abandon the pick.</li>
+          <li>After a successful grab, lift straight back to hover height.</li>
+          <li>Swing to the bin in joint space with a cosine speed profile. A straight Cartesian path to the bins behind the arm would pass over the base singularity.</li>
+          <li>Lower to 0.5 m, release the part and return home.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="implementation">
+      <h2>Implementation</h2>
+      <div class="prose">
+        <p>The system runs in Webots as three separate controllers:</p>
+        <ul>
+          <li><strong>Vision</strong> runs YOLO11n on the downward-facing camera and broadcasts each detection's class and world <span class="tex">\((x, y)\)</span> position.</li>
+          <li><strong>The UR5e arm</strong> tracks parts, solves IK and runs the pick-and-place cycle using only those detections.</li>
+          <li><strong>A supervisor</strong> spawns parts, applies experiment conditions and scores outcomes against ground truth.</li>
+        </ul>
+        <h3>Key decisions</h3>
+        <ul>
+          <li>Parts collide as boxes. With a round collision shape, the flat suction cup touched only along a line and couldn't latch.</li>
+          <li>We used a constant-velocity belt model instead of a Kalman filter, because the belt speed is known and constant.</li>
+          <li>Every experiment condition reuses the same seeded sequence of parts, so strategies and noise levels are compared on identical inputs.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="exp1">
+      <h2>Experiment 1: Object tracking under visual uncertainty</h2>
+      <div class="prose">
+        <p><strong>Goal:</strong> measure how far the camera pipeline can be degraded before the sorter stops working. We varied three things one at a time, each against a shared baseline:</p>
+        <ul>
+          <li><strong>Image noise:</strong> Gaussian noise added to every pixel before YOLO sees the frame, <span class="tex">\(\sigma\)</span> = 0.05 to 0.35 of full scale.</li>
+          <li><strong>Lighting:</strong> the scene's sky light and background luminosity, from 0.1× to 4× normal.</li>
+          <li><strong>Detection position noise:</strong> Gaussian noise added to each detection's <span class="tex">\(x\)</span> and <span class="tex">\(y\)</span> before the arm receives it, <span class="tex">\(\sigma\)</span> = 1 to 4 cm.</li>
+        </ul>
+        <h3>Setup and method</h3>
+        <p>The Webots supervisor ran 13 conditions back to back. Each condition spawned the same seeded sequence of 20 parts (8 balls, 7 clocks, 5 bottles). The supervisor knows every part's true position, so it scores each detection and each part's final location against ground truth.</p>
+        <ul>
+          <li><strong>Detection rate:</strong> share of camera frames, while a part was fully in view, in which it was detected.</li>
+          <li><strong>Class accuracy:</strong> share of those detections given the correct label.</li>
+          <li><strong>Position error:</strong> distance between a detection and the part's true center.</li>
+          <li><strong>Sorting accuracy:</strong> share of the 20 parts that ended up in the correct bin. The rest landed in the wrong bin or were missed (left the arm's reach).</li>
+        </ul>
+      </div>
+
+      <figure>
+        <img src="assets/exp1-frames.jpg" alt="Two rows of overhead camera crops of a soccer ball with YOLO boxes. Top row, image noise from 0 to 0.35: labeled sports ball 0.89 at zero, then teddy bear, teddy bear, clock, and no detection at 0.35. Bottom row, lighting from 0.1× to 4×: labeled sports ball with confidence 0.76 to 0.89 at every level." width="1260" height="618" loading="lazy">
+        <figcaption>What YOLO sees. With added image noise the ball becomes a "teddy bear", then a "clock", then disappears. Across lighting levels from 0.1× to 4× it stays a sports ball.</figcaption>
+      </figure>
+
+      <h3>Results</h3>
+      <div class="prose">
+        <p>Image noise was the only variable that broke the pipeline. Sorting fell from 14 of 20 parts at baseline to 5 of 20 at <span class="tex">\(\sigma\)</span> = 0.20. Every lighting level kept it at 12–14, and position noise up to 2 cm kept it at 13–14.</p>
+      </div>
+
+
+      <figure>
+        <img src="assets/exp1-per-class.png" alt="Line chart of the share of frames in which a fully visible part was detected with its correct label, against image noise sigma. Ball drops from 100% to about 3% at 0.05. Bottle drops to about 29% at 0.05 and near zero at 0.10. Clock stays above 90% through 0.20, then falls to about 4% at 0.35." width="1344" height="650" loading="lazy">
+        <figcaption>Image noise breaks the ball first and the clock last. Share of frames in which a fully visible part was detected with its correct label. At σ = 0.20, balls are still seen but labeled "clock".</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>Discussion</h3>
+        <ul>
+          <li><strong>Pixel noise is the failure mode, and each class has its own threshold.</strong> The ball fails at σ = 0.05, the bottle at 0.10 and the clock only at 0.35. The ball is small, and its black-and-white panels wash out quickly.</li>
+          <li><strong>Noise turns misses into wrong-bin errors.</strong> The ball and the clock are both round, so under heavy noise YOLO calls balls "clock". Class accuracy falls to 74% at σ = 0.20 and 8 parts land in the wrong bin. Bottles half in the frame are sometimes read as "clock" too. The tracker matches detections by class, so one wrong label creates a separate track and sends the part to the wrong bin.</li>
+          <li><strong>Lighting did not matter.</strong> Mean frame brightness ranged from 27 to 131 (of 255) across the lighting levels, yet detection stayed at 99–100%. YOLO handles a uniform change in exposure well.</li>
+          <li><strong>The 70% baseline is the arm's limit, not the camera's.</strong> Every part was detected at baseline, but 6 of 20 were still missed. The arm sorts a part about every 7.9 s, while parts arrive about every 4.5 s.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="exp2">
+      <h2>Experiment 2: Greedy vs. deadline-aware picking</h2>
+      <div class="prose">
+        <p><strong>Goal:</strong> test whether the choice of which part to pick next matters as parts arrive faster. We compared the two target-selection strategies:</p>
+        <ul>
+          <li><strong>Greedy</strong> picks the feasible part closest to the gripper.</li>
+          <li><strong>Deadline-aware</strong> picks the feasible part with the earliest exit time from the arm's reach.</li>
+        </ul>
+        <p>We ran each strategy at five arrival rates, from well below the arm's pick limit to about twice the limit. For each condition we measured throughput, miss rate and failed picks.</p>
+        <h3>Setup and method</h3>
+        <p>The Webots supervisor ran 10 conditions back to back (5 arrival rates × 2 strategies). Each condition spawned the same seeded sequence of 30 parts. The gap between spawns was a 3 s minimum plus a random exponential wait, giving mean gaps of 12, 9, 6, 4.5 and 3.5 s (4.4 to 16.7 parts per minute). Irregular gaps make parts bunch up, which forces the arm to choose between targets.</p>
+        <ul>
+          <li><strong>Throughput:</strong> parts sorted into the correct bin per minute.</li>
+          <li><strong>Miss rate:</strong> share of the 30 parts that left the arm's reach without being picked.</li>
+          <li><strong>Failed picks:</strong> picks where the gripper reached the part but didn't grab it.</li>
+          <li><strong>Pick limit:</strong> a successful pick keeps the arm busy for 7.7 s on average, so it can sort at most about 7.8 parts per minute.</li>
+        </ul>
+        <h3>Results</h3>
+        <p>Both strategies sorted 29 of 30 parts at 4.4 parts/min. At 6.0 parts/min, just below the arm's 7.8/min limit, deadline-aware missed 1 part and greedy missed 3. Above the limit, both sorted about 6–7.5 parts/min and missed 20–50% of parts, with no consistent winner.</p>
+      </div>
+
+      <figure>
+        <img src="assets/exp2-results.png" alt="Two line charts against parts arriving per minute, greedy in orange and deadline-aware in blue. Left, throughput: both track arrivals to about 6 per minute, then level off between about 6 and 7.5 sorted per minute below the arm limit of 7.8. Right, parts missed: at 6 per minute deadline-aware misses 3% and greedy 10%; above the arm limit both rise to 40 to 50%." width="2000" height="880" loading="lazy">
+        <figcaption>Both strategies stall at the arm's pick limit. Sorted parts per minute and share of parts missed against arrival rate, 30 parts per condition.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>Discussion</h3>
+        <ul>
+          <li><strong>Cycle time decides throughput, not pick strategy.</strong> Every pick takes about 7.7 s whichever part it targets. Once parts arrive faster than one per cycle, the arm is always busy, so the number sorted per minute is fixed. The strategy only changes which parts are missed. At 12.6 parts/min any strategy must miss at least 38% of parts, and both missed 40%.</li>
+          <li><strong>Deadline-aware only helped just below capacity.</strong> At 6.0 parts/min, bunched arrivals briefly overloaded the arm, and picking the part about to leave first saved 2 parts. With one 30-part run per condition, this is suggestive rather than conclusive.</li>
+          <li><strong>Greedy did not waste more cycles, which contradicts our hypothesis.</strong> Both strategies only consider parts the arm can still intercept, so greedy never chases a part it can't catch. That removes the failure we expected. Failed picks were similar for both (1–6 per condition) and came mostly from bottles far from the belt's center and from balls, not from the strategy.</li>
+          <li><strong>Some losses came from placing, not choosing.</strong> At 12.6 parts/min, deadline-aware's throughput dipped to 5.9/min because 3 bottles landed in the clock bin. That's a release problem, not a target-selection one.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="reflection">
+      <h2>Reflection and future work</h2>
+      <div class="prose">
+        <p>The biggest lesson from this project is that the bottleneck was not where we expected. We put most of our planning effort into the picking strategy, but Experiment 2 showed that the arm's ~7.7 s pick cycle caps throughput no matter which part it targets. The deadline-aware planner only helped in a narrow band just below capacity. Integrating the full stack also showed how much small decisions matter. Collision shapes, which objects YOLO could reliably recognize, and bin size each broke the system at some point before we fixed them.</p>
+        <h3>Next steps</h3>
+        <p>Each one targets a weakness the experiments exposed:</p>
+        <ul>
+          <li><strong>Shorten the pick cycle.</strong> Drop parts from transit height instead of lowering into the bin, move the bins closer, or add a second arm sharing the belt. This attacks the throughput ceiling directly.</li>
+          <li><strong>Make perception robust to noise.</strong> Image noise was the main failure mode. Fine-tuning YOLO on noisy simulated frames, and voting on each part's class across all the frames it was seen in, would cut both missed detections and wrong-bin sorts.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <p>Quincy Sorrentino, Yu-Hsin Lin and Pranit Vaikuntam. CS580: Intelligent Robotics, University of Wisconsin–Madison, fall 2026.</p>
+    <p>Source code, Webots world and raw experiment results are on <a href="https://github.com/quincysorrentino/CS580-Final-Project">GitHub</a>.</p>
+  </div>
+</footer>
+
+<script>
+/* ---------- math ---------- */
+document.addEventListener("DOMContentLoaded", () => {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: "$$", right: "$$", display: true }, { left: "\\(", right: "\\)", display: false }],
+      throwOnError: false
+    });
+  }
+});
+
+/* ---------- toc highlight ---------- */
+(function toc() {
+  const links = [...document.querySelectorAll("nav.toc a")];
+  const map = new Map(links.map(a => [a.getAttribute("href").slice(1), a]));
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { links.forEach(a => a.classList.remove("active")); map.get(e.target.id)?.classList.add("active"); } });
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  document.querySelectorAll("main section").forEach(s => io.observe(s));
+})();
+</script>
+</body>
+</html>
